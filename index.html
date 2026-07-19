@@ -3,9 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Kočka a Myš: Tříminutový lov</title>
+    <title>Kočka a Myš: Čistá Edice</title>
     <style>
-        /* Základní nastavení stránky pro vycentrování obsahu */
         body {
             margin: 0;
             padding: 0;
@@ -16,12 +15,11 @@
             align-items: center;
             justify-content: center;
             min-height: 100vh;
-            touch-action: none; /* Úplně zakáže vestavěná gesta prohlížeče (skrolování/zoom) */
+            touch-action: none;
             user-select: none;
             -webkit-user-select: none;
         }
 
-        /* Kontejner pro hru */
         .game-container {
             text-align: center;
             position: relative;
@@ -30,7 +28,6 @@
             align-items: center;
         }
 
-        /* Styl pro horní panel (Skóre a Čas) */
         .top-bar {
             display: flex;
             justify-content: space-between;
@@ -49,9 +46,8 @@
             box-shadow: 0 2px 5px rgba(0,0,0,0.05);
         }
 
-        /* Herní plátno */
         canvas {
-            background-color: #e0e0e0; /* Světle šedé pozadí */
+            background-color: #d2e7d6; /* Pěkná světle zelená jako tráva */
             border: 4px solid #333;
             box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
             display: block;
@@ -59,7 +55,6 @@
             max-height: 90vw;
         }
 
-        /* Startovní/Konečná obrazovka (Overlay) */
         .overlay-screen {
             position: absolute;
             top: 40%;
@@ -74,7 +69,7 @@
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
             z-index: 10;
             width: 80%;
-            pointer-events: none; /* Kliknutí propustí skrze */
+            pointer-events: none;
         }
 
         .overlay-screen span {
@@ -86,7 +81,6 @@
             line-height: 1.4;
         }
 
-        /* Kontejner pro Virtuální Joystick */
         .joystick-container {
             margin-top: 25px;
             width: 140px;
@@ -99,7 +93,6 @@
             cursor: pointer;
         }
 
-        /* Pohyblivý středový terčík (páčka) */
         .joystick-knob {
             position: absolute;
             top: 40px;
@@ -111,7 +104,7 @@
             border-radius: 50%;
             box-shadow: 0 4px 8px rgba(0,0,0,0.3);
             transition: background-color 0.2s, transform 0.05s linear;
-            pointer-events: none; /* Aby start detekoval kontejner */
+            pointer-events: none;
         }
 
         .joystick-container:active .joystick-knob {
@@ -122,22 +115,18 @@
 <body>
 
     <div class="game-container">
-        <!-- Horní panel se statistikami -->
         <div class="top-bar">
             <div class="stat-box">Myši: <span id="score">0</span></div>
             <div class="stat-box">Čas: <span id="timer">3:00</span></div>
         </div>
         
-        <!-- Herní plátno -->
         <canvas id="gameCanvas" width="400" height="400"></canvas>
         
-        <!-- Překryvná obrazovka (Start / Konec) -->
         <div id="overlayScreen" class="overlay-screen">
             <div id="overlayTitle">PŘIPRAVEN NA LOV?</div>
-            <span id="overlayText">Pohodni joystickem nebo stiskni šipku pro začátek hry.<br><br>Máš 3 minuty na chycení aspoň 10 myší!</span>
+            <span id="overlayText">Pohodni joystickem nebo stiskni šipku pro začátek hry.</span>
         </div>
 
-        <!-- Plynulý dotykový joystick -->
         <div class="joystick-container" id="joystickZone">
             <div class="joystick-knob" id="joystickKnob"></div>
         </div>
@@ -154,52 +143,42 @@
         const joystickZone = document.getElementById("joystickZone");
         const joystickKnob = document.getElementById("joystickKnob");
 
-        // Velikost jednoho čtverečku (mřížky) v pixelech
         const gridSize = 20;
         const tileCountX = canvas.width / gridSize;
         const tileCountY = canvas.height / gridSize;
 
-        // Proměnné herního stavu
         let cat = { x: 200, y: 200 };
         let mouse = { x: 0, y: 0 };
         let obstacles = [];
         let dx = 0;
         let dy = 0;
-        let nextDx = gridSize; // Přednastavený směr po startu
+        let nextDx = gridSize;
         let nextDy = 0;
         let score = 0;
         let gameInterval;
-        let countdownInterval; // Interval pro časomíru
+        let countdownInterval;
         let isGameRunning = false;
-        let isGameOver = false; // Nový stav pro konec času
+        let isGameOver = false;
         let changingDirection = false;
         let gameStepCounter = 0;
 
-        // Nastavení času (3 minuty = 180 sekund)
         const totalTime = 180; 
         let timeLeft = totalTime;
+        const gameSpeed = 100;
 
-        // Nastavení rychlosti hry
-        const gameSpeed = 100; // ms
-
-        // Inicializace hry (zobrazí statickou mapu)
+        // Spustíme inicializaci rovnou (nepotřebujeme čekat na obrázky)
         initGame();
 
-        // Hlavní herní smyčka
         function main() {
-            if (!isGameRunning || isGameOver) return; // Pokud hra neběží nebo skončil čas
-
+            if (!isGameRunning || isGameOver) return;
             gameStepCounter++;
 
-            // Pohyb kočky a kontrola kolizí
             moveCatAndHandleObstacles();
 
-            // Pohyb myši (poloviční rychlostí)
             if (gameStepCounter % 2 === 0) {
                 moveMouse();
             }
 
-            // Kontrola chycení myši
             if (cat.x === mouse.x && cat.y === mouse.y) {
                 score += 1;
                 scoreElement.innerText = score;
@@ -213,31 +192,24 @@
             drawCat();
         }
 
-        // Funkce pro aktualizaci časomíry (každou sekundu)
         function updateTimer() {
             if (!isGameRunning || isGameOver) return;
-
             timeLeft--;
 
             if (timeLeft <= 0) {
-                // ČAS VYPRŠEL
                 timeLeft = 0;
                 endGame();
             }
 
-            // Formátování času na M:SS
             const minutes = Math.floor(timeLeft / 60);
             let seconds = timeLeft % 60;
-            if (seconds < 10) seconds = "0" + seconds; // Přidá nulu, pokud je sekund méně než 10
-            
+            if (seconds < 10) seconds = "0" + seconds; 
             timerElement.innerText = `${minutes}:${seconds}`;
         }
 
-        // Spuštění hry (skryje obrazovku a zapne smyčky)
         function startGame() {
-            if (isGameRunning || isGameOver) return; // Už běží nebo skončila
+            if (isGameRunning || isGameOver) return;
             
-            // Reset stavu pro případ, že jde o restart
             timeLeft = totalTime;
             score = 0;
             scoreElement.innerText = score;
@@ -245,91 +217,149 @@
             
             isGameRunning = true;
             isGameOver = false;
-            overlayScreen.style.display = "none"; // Skryje úvodní text
+            overlayScreen.style.display = "none";
             
-            // Nastavíme počáteční pohyb (kočka se rozjede)
             dx = nextDx;
             dy = nextDy;
 
-            // Spustíme herní smyčku
             clearInterval(gameInterval);
             gameInterval = setInterval(main, gameSpeed);
 
-            // Spustíme odpočet času (každou sekundu)
             clearInterval(countdownInterval);
             countdownInterval = setInterval(updateTimer, 1000);
         }
 
-        // Ukončení hry po vypršení času
         function endGame() {
             isGameOver = true;
             isGameRunning = false;
-            
-            // Zastavíme smyčky
             clearInterval(gameInterval);
             clearInterval(countdownInterval);
 
-            // Vyhodnocení výsledku
-            overlayScreen.style.display = "block"; // Ukáže panel
+            overlayScreen.style.display = "block";
             overlayTitle.innerText = "KONEC ČASU!";
 
-            // Podmínka pro dobrou/špatnou kočičku (aspoň 10 myší)
             if (score >= 10) {
                 overlayText.innerHTML = `Chytil jsi ${score} myší.<br>Tý jó! Jsi <b>DOBRÁ KOČIČKA</b>! 😺<br><br><span>Pohodni joystickem pro novou hru.</span>`;
-                overlayTitle.style.color = "#2ed573"; // Zelený nadpis
+                overlayTitle.style.color = "#2ed573";
             } else {
                 overlayText.innerHTML = `Chytil jsi jen ${score} myší.<br>Moc ses nesnažila, jsi <b>ŠPATNÁ KOČIČKA</b>. 😿<br><br><span>Zkus to znovu! Pohodni joystickem.</span>`;
-                overlayTitle.style.color = "#ff4757"; // Červený nadpis
+                overlayTitle.style.color = "#ff4757";
             }
         }
 
         function clearCanvas() {
-            ctx.fillStyle = "#e0e0e0";
+            // Vykreslení travnatého pozadí
+            ctx.fillStyle = "#d2e7d6";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
 
+        // KRESLENÍ DETAILNÍ PIXELOVÉ KOČKY POMOCÍ KÓDU
         function drawCat() {
-            ctx.fillStyle = "#ff9f43"; // Oranžová
-            ctx.fillRect(cat.x, cat.y, gridSize - 2, gridSize - 2);
+            ctx.save();
+            ctx.translate(cat.x, cat.y);
+
+            // Tělo (Oranžové)
+            ctx.fillStyle = "#ff9f43";
+            ctx.fillRect(2, 4, 16, 12);
+            
+            // Hlava a uši
+            ctx.fillRect(8, 0, 10, 8);
+            ctx.fillRect(8, 0, 2, 2);  // Levé ucho
+            ctx.fillRect(16, 0, 2, 2); // Pravé ucho
+
+            // Pruhy (Tmavě oranžová)
+            ctx.fillStyle = "#ee5253";
+            ctx.fillRect(5, 6, 2, 8);
+            ctx.fillRect(9, 6, 2, 8);
+            ctx.fillRect(13, 6, 2, 8);
+
+            // Nohy (Bílé tlapky)
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(3, 16, 3, 3);
+            ctx.fillRect(7, 16, 3, 3);
+            ctx.fillRect(11, 16, 3, 3);
+            ctx.fillRect(15, 16, 3, 3);
+
+            // Oči a čumák
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(14, 3, 2, 2); // Oko
+            ctx.fillStyle = "#ff6b6b";
+            ctx.fillRect(17, 5, 1, 1); // Čumáček
+
+            // Ocas
+            ctx.fillStyle = "#ff9f43";
+            ctx.fillRect(0, 2, 2, 6);
+
+            ctx.restore();
         }
 
+        // KRESLENÍ DETAILNÍ PIXELOVÉ MYŠI POMOCÍ KÓDU
         function drawMouse() {
-            ctx.fillStyle = "#8395a7"; // Šedá
-            const mouseSize = gridSize * 0.8;
-            const offset = (gridSize - mouseSize) / 2;
-            ctx.fillRect(mouse.x + offset, mouse.y + offset, mouseSize - 2, mouseSize - 2);
+            ctx.save();
+            ctx.translate(mouse.x, mouse.y);
+
+            // Tělo (Šedé)
+            ctx.fillStyle = "#8395a7";
+            ctx.fillRect(4, 6, 12, 10);
+            ctx.fillRect(2, 8, 2, 6); // Čumák vlevo
+
+            // Uši (Růžové)
+            ctx.fillStyle = "#ffb8b8";
+            ctx.fillRect(8, 4, 3, 3);
+
+            // Oči
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(4, 8, 1, 1);
+
+            // Ocásek
+            ctx.fillStyle = "#ffb8b8";
+            ctx.fillRect(16, 10, 3, 1);
+
+            ctx.restore();
         }
 
+        // KRESLENÍ PIXELOVÉHO STROMU POMOCÍ KÓDU
         function drawObstacles() {
-            ctx.fillStyle = "#576574"; // Tmavě šedá
             obstacles.forEach(obs => {
-                ctx.fillRect(obs.x, obs.y, gridSize - 2, gridSize - 2);
+                ctx.save();
+                ctx.translate(obs.x, obs.y);
+
+                // Kmen (Hnědý)
+                ctx.fillStyle = "#875c36";
+                ctx.fillRect(8, 12, 4, 8);
+
+                // Koruna stromu (Zelená)
+                ctx.fillStyle = "#10ac84";
+                ctx.fillRect(4, 2, 12, 10);
+                ctx.fillRect(2, 4, 16, 6);
+                
+                // Stín v koruně (Tmavě zelená)
+                ctx.fillStyle = "#018f66";
+                ctx.fillRect(4, 10, 12, 2);
+
+                ctx.restore();
             });
         }
 
-        // Pohyb kočky a zvládání překážek (Nekončí hru)
         function moveCatAndHandleObstacles() {
             let nextX = cat.x + dx;
             let nextY = cat.y + dy;
 
-            // Teleport přes okraje
             if (nextX >= canvas.width) nextX = 0;
             if (nextX < 0) nextX = canvas.width - gridSize;
             if (nextY >= canvas.height) nextY = 0;
             if (nextY < 0) nextY = canvas.height - gridSize;
 
-            // Kontrola překážky
             const willHitObstacle = obstacles.some(obs => obs.x === nextX && obs.y === nextY);
 
             if (willHitObstacle) {
-                dx = 0; dy = 0; // Zastavit
+                dx = 0; dy = 0;
             } else {
                 cat.x = nextX;
                 cat.y = nextY;
             }
         }
 
-        // Pohyb myši (utíká od kočky)
         function moveMouse() {
             let possibleMoves = [
                 { nx: mouse.x + gridSize, ny: mouse.y },
@@ -351,7 +381,6 @@
             });
 
             possibleMoves.sort((a, b) => b.distance - a.distance);
-
             const bestMove = possibleMoves[0];
             
             if (Math.random() < 0.8) {
@@ -397,17 +426,13 @@
             }
         }
 
-        // Změna směru (může i nastartovat/restartovat hru)
         function setDirection(newDx, newDy) {
-            // Pokud je po hře, první pohyb vyvolá restart
             if (isGameOver) {
-                initGame(); // Připraví novou mapu
-                // Počkáme na další pohyb pro skutečný start
+                initGame();
                 nextDx = newDx; nextDy = newDy;
                 return;
             }
 
-            // Pokud hra stojí před startem, první pohyb ji nastartuje
             if (!isGameRunning) {
                 nextDx = newDx; nextDy = newDy;
                 startGame();
@@ -419,7 +444,6 @@
             changingDirection = true;
         }
 
-        // 1. OVLÁDÁNÍ KLÁVESNICÍ (Šipky startují/restartují hru)
         document.addEventListener("keydown", (event) => {
             const keyPressed = event.keyCode;
             if (keyPressed === 37) setDirection(-gridSize, 0);
@@ -428,7 +452,6 @@
             if (keyPressed === 40) setDirection(0, gridSize);
         });
 
-        // 2. MODERNÍ JOYSTICK (Pohyb páčky startuje/restartují hru)
         let joystickActive = false;
         let centerX = 0;
         let centerY = 0;
@@ -475,10 +498,9 @@
         window.addEventListener("mousemove", handleJoystickMove);
         window.addEventListener("mouseup", handleJoystickEnd);
 
-        // Inicializace hry (Příprava čisté mapy pro start nebo restart)
         function initGame() {
             cat = { x: 200, y: 200 };
-            dx = 0; dy = 0; // Stojí
+            dx = 0; dy = 0;
             score = 0;
             timeLeft = totalTime;
             
@@ -488,7 +510,7 @@
             scoreElement.innerText = "0";
             timerElement.innerText = "3:00";
             
-            overlayScreen.style.display = "block"; // Ukáže úvodní panel
+            overlayScreen.style.display = "block";
             overlayTitle.innerText = "PŘIPRAVEN NA LOV?";
             overlayTitle.style.color = "white";
             overlayText.innerHTML = "Pohodni joystickem nebo stiskni šipku pro začátek hry.<br><br>Máš 3 minuty na chycení aspoň 10 myší!";
