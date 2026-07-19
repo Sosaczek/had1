@@ -2,8 +2,8 @@
 <html lang="cs">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Klasická hra Had</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Klasická hra Had s dotykovým ovládáním</title>
     <style>
         /* Základní nastavení stránky pro vycentrování obsahu */
         body {
@@ -16,12 +16,16 @@
             align-items: center;
             justify-content: center;
             min-height: 100vh;
+            touch-action: manipulation; /* Zamezí přibližování stránky poklepáním */
         }
 
         /* Kontejner pro hru */
         .game-container {
             text-align: center;
             position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
         }
 
         /* Styl pro zobrazení skóre */
@@ -29,7 +33,7 @@
             font-size: 24px;
             font-weight: bold;
             color: #333;
-            margin-bottom: 15px;
+            margin-bottom: 10px;
         }
 
         /* Herní plátno */
@@ -38,22 +42,26 @@
             border: 4px solid #333;
             box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
             display: block;
+            max-width: 90vw; /* Přizpůsobení mobilním displejům */
+            max-height: 90vw;
         }
 
         /* Hláška při Game Over */
         .game-over-screen {
             display: none; /* Skryté během hry */
             position: absolute;
-            top: 55%;
+            top: 35%;
             left: 50%;
             transform: translate(-50%, -50%);
-            background-color: rgba(0, 0, 0, 0.85);
+            background-color: rgba(0, 0, 0, 0.9);
             color: #fff;
             padding: 20px 40px;
             border-radius: 10px;
             font-size: 28px;
             font-weight: bold;
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+            width: 70%;
         }
 
         .game-over-screen span {
@@ -62,6 +70,65 @@
             font-weight: normal;
             margin-top: 10px;
             color: #ccc;
+        }
+
+        /* Dotykový D-Pad (kolečko) */
+        .touch-controls {
+            margin-top: 20px;
+            width: 160px;
+            height: 160px;
+            background-color: #ddd;
+            border: 4px solid #555;
+            border-radius: 50%;
+            position: relative;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.2), 0 5px 10px rgba(0,0,0,0.1);
+        }
+
+        /* Jednotlivé směrové výseče uvnitř kolečka */
+        .touch-btn {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: #555;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .touch-btn:active {
+            background-color: rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-up {
+            top: 0; left: 40px; width: 80px; height: 50px;
+            border-radius: 40px 40px 0 0;
+        }
+        .btn-down {
+            bottom: 0; left: 40px; width: 80px; height: 50px;
+            border-radius: 0 0 40px 40px;
+        }
+        .btn-left {
+            top: 40px; left: 0; width: 50px; height: 80px;
+            border-radius: 40px 0 0 40px;
+        }
+        .btn-right {
+            top: 40px; right: 0; width: 50px; height: 80px;
+            border-radius: 0 40px 40px 0;
+        }
+
+        /* Středový dekorační kruh */
+        .touch-center {
+            position: absolute;
+            top: 50px;
+            left: 50px;
+            width: 60px;
+            height: 60px;
+            background-color: #bbb;
+            border-radius: 50%;
+            border: 2px solid #555;
+            pointer-events: none; /* Kliknutí propustí do tlačítek pod ním */
         }
     </style>
 </head>
@@ -77,7 +144,16 @@
         <!-- Game Over obrazovka -->
         <div id="gameOverScreen" class="game-over-screen">
             GAME OVER
-            <span>Stiskni MEZERNÍK pro restart</span>
+            <span>Stiskni MEZERNÍK nebo KLEPNI pro restart</span>
+        </div>
+
+        <!-- Dotykové kolečko pro mobily -->
+        <div class="touch-controls">
+            <div class="touch-btn btn-up" id="ctrl-up">▲</div>
+            <div class="touch-btn btn-left" id="ctrl-left">◀</div>
+            <div class="touch-btn btn-right" id="ctrl-right">▶</div>
+            <div class="touch-btn btn-down" id="ctrl-down">▼</div>
+            <div class="touch-center"></div>
         </div>
     </div>
 
@@ -99,7 +175,7 @@
         let score = 0;
         let gameInterval;
         let isGameOver = false;
-        let changingDirection = false; // Zamezuje dvojitému stisku kláves v jednom kroku
+        let changingDirection = false; // Zamezuje dvojitému stisku v jednom kroku
 
         // Spuštění hry po načtení stránky
         resetGame();
@@ -129,26 +205,22 @@
         // Vykreslení hada (zelené čtverce)
         function drawSnake() {
             snake.forEach((part, index) => {
-                // Hlava může mít trochu tmavší odstín zelené, tělo světlejší
                 ctx.fillStyle = index === 0 ? "#2ed573" : "#2ff573";
-                ctx.fillRect(part.x, part.y, gridSize - 2, gridSize - 2); // -2 pro vytvoření drobných mezer mezi články
+                ctx.fillRect(part.x, part.y, gridSize - 2, gridSize - 2);
             });
         }
 
         // Pohyb hada a logika růstu
         function moveSnake() {
-            // Vytvoříme novou hlavu na základě aktuálního směru rychlosti
             const head = { x: snake[0].x + dx, y: snake[0].y + dy };
             snake.unshift(head);
 
-            // Kontrola, zda had sežral jablko
             const hasEatenFood = snake[0].x === food.x && snake[0].y === food.y;
             if (hasEatenFood) {
                 score += 1;
                 scoreElement.innerText = score;
                 generateFood();
             } else {
-                // Pokud jablko nesežral, smažeme poslední článek (had se posunul)
                 snake.pop();
             }
         }
@@ -167,22 +239,17 @@
             while (foodOnSnake) {
                 foodX = Math.floor(Math.random() * tileCount) * gridSize;
                 foodY = Math.floor(Math.random() * tileCount) * gridSize;
-
-                // Kontrola, zda vygenerovaná pozice nekoliduje s hadem
                 foodOnSnake = snake.some(part => part.x === foodX && part.y === foodY);
             }
 
             food = { x: foodX, y: foodY };
         }
 
-        // Kontrola kolizí (stěny nebo vlastní tělo)
+        // Kontrola kolizí
         function hasGameEnded() {
-            // Kolize s vlastním tělem (kontrolujeme od indexu 4, dříve se had fyzicky kousnout nemůže)
             for (let i = 4; i < snake.length; i++) {
                 if (snake[i].x === snake[0].x && snake[i].y === snake[0].y) return true;
             }
-
-            // Kolize se stěnami
             const hitLeftWall = snake[0].x < 0;
             const hitRightWall = snake[0].x >= canvas.width;
             const hitToptWall = snake[0].y < 0;
@@ -191,26 +258,8 @@
             return hitLeftWall || hitRightWall || hitToptWall || hitBottomWall;
         }
 
-        // Ovládání klávesnicí
-        document.addEventListener("keydown", changeDirection);
-
-        function changeDirection(event) {
-            const keyPressed = event.keyCode;
-
-            // Klávesové kódy pro šipky a mezerník
-            const LEFT_KEY = 37;
-            const UP_KEY = 38;
-            const RIGHT_KEY = 39;
-            const DOWN_KEY = 40;
-            const SPACE_KEY = 32;
-
-            // Restart hry stiskem mezerníku, pokud je hra u konce
-            if (keyPressed === SPACE_KEY && isGameOver) {
-                resetGame();
-                return;
-            }
-
-            // Prevence proti rychlému dvojstisku, který by mohl hada otočit do sebe
+        // LOGIKA OVLÁDÁNÍ SMĚRU
+        function setDirection(newDx, newDy) {
             if (changingDirection) return;
 
             const goingUp = dy === -gridSize;
@@ -218,38 +267,59 @@
             const goingRight = dx === gridSize;
             const goingLeft = dx === -gridSize;
 
-            // Změna směru s pojistkou proti pohybu do protisměru
-            if (keyPressed === LEFT_KEY && !goingRight) {
-                dx = -gridSize;
-                dy = 0;
-                changingDirection = true;
-            }
-            if (keyPressed === UP_KEY && !goingDown) {
-                dx = 0;
-                dy = -gridSize;
-                changingDirection = true;
-            }
-            if (keyPressed === RIGHT_KEY && !goingLeft) {
-                dx = gridSize;
-                dy = 0;
-                changingDirection = true;
-            }
-            if (keyPressed === DOWN_KEY && !goingUp) {
-                dx = 0;
-                dy = gridSize;
-                changingDirection = true;
-            }
+            if (newDx === -gridSize && !goingRight) { dx = -gridSize; dy = 0; changingDirection = true; }
+            if (newDy === -gridSize && !goingDown) { dx = 0; dy = -gridSize; changingDirection = true; }
+            if (newDx === gridSize && !goingLeft) { dx = gridSize; dy = 0; changingDirection = true; }
+            if (newDy === gridSize && !goingUp) { dx = 0; dy = gridSize; changingDirection = true; }
         }
 
-        // Nastavení/vynulování hry do počátečního stavu
+        // 1. Ovládání klávesnicí
+        document.addEventListener("keydown", (event) => {
+            const keyPressed = event.keyCode;
+            if (keyPressed === 32 && isGameOver) { resetGame(); return; } // Mezerník pro restart
+
+            if (keyPressed === 37) setDirection(-gridSize, 0);  // Vlevo
+            if (keyPressed === 38) setDirection(0, -gridSize);  // Nahoru
+            if (keyPressed === 39) setDirection(gridSize, 0);   // Vpravo
+            if (keyPressed === 40) setDirection(0, gridSize);   // Dolů
+        });
+
+        // 2. Dotykové ovládání (Kolečko)
+        function addTouchListener(elementId, x, y) {
+            const el = document.getElementById(elementId);
+            // 'touchstart' pro rychlou reakci na mobilech
+            el.addEventListener("touchstart", (e) => {
+                e.preventDefault();
+                if (isGameOver) { resetGame(); return; }
+                setDirection(x, y);
+            });
+            // Podpora pro klikání myší (užitečné při testování)
+            el.addEventListener("mousedown", (e) => {
+                if (isGameOver) { resetGame(); return; }
+                setDirection(x, y);
+            });
+        }
+
+        addTouchListener("ctrl-up", 0, -gridSize);
+        addTouchListener("ctrl-down", 0, gridSize);
+        addTouchListener("ctrl-left", -gridSize, 0);
+        addTouchListener("ctrl-right", gridSize, 0);
+
+        // 3. Restart klepnutím na obrazovku při Game Over
+        document.addEventListener("touchstart", () => {
+            if (isGameOver) resetGame();
+        });
+        document.addEventListener("mousedown", () => {
+            if (isGameOver) resetGame();
+        });
+
+        // Nastavení hry do počátečního stavu
         function resetGame() {
-            // Počáteční stav hada (3 články ve středu levé poloviny plátna)
             snake = [
                 { x: 160, y: 200 },
                 { x: 140, y: 200 },
                 { x: 120, y: 200 }
             ];
-
             score = 0;
             dx = gridSize;
             dy = 0;
@@ -259,7 +329,6 @@
 
             generateFood();
             
-            // Nastavení rychlosti hry (100 ms = 10 kroků za sekundu)
             clearInterval(gameInterval);
             gameInterval = setInterval(main, 100);
         }
